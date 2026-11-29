@@ -25,6 +25,8 @@ extern void *PlayerBufferContext;
 @property (nonatomic, strong) NSTextField *titleLabel;
 @property (nonatomic, strong) NSPopUpButton *sourcePopup;
 @property (nonatomic, strong) NSPopUpButton *episodePopup;
+@property (nonatomic, strong) NSPopUpButton *speedPopup;
+@property (nonatomic, assign) CGFloat playbackRate;
 @property (nonatomic, strong) NSTextField *hintLabel;
 @property (nonatomic, strong) NSButton *channelPrevButton;
 @property (nonatomic, strong) NSButton *channelNextButton;
@@ -65,6 +67,7 @@ extern void *PlayerBufferContext;
 // 主实现中定义、供 Category 调用的内部方法
 - (void)applyCurrentLiveChannel;
 - (void)updatePlayPauseButton;
+- (void)applyPlaybackRate;
 - (void)_cleanupAVPlayerItem;
 
 @end
@@ -90,6 +93,7 @@ extern void *PlayerBufferContext;
 - (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary<NSKeyValueChangeKey,id> *)change context:(void *)context;
 - (void)setLoadingVisible:(BOOL)visible;
 - (void)updateLoadingIndicator;
+- (void)updateVLCLoadingIndicator;
 - (void)handlePlaybackFailure;
 - (void)showNetworkErrorAlert;
 - (void)playerItemDidStall:(NSNotification *)note;

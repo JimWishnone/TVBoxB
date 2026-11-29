@@ -17,6 +17,8 @@
 }
 
 - (void)loadMergedLiveChannels {
+    // 每次加载递增代号：用户快速切换直播源/刷新时，旧请求的结果不得覆盖新列表。
+    NSInteger generation = ++self.liveLoadGeneration;
     NSArray<TVLiveSource *> *sources = [self availableLiveSources];
     if (sources.count == 0) {
         self.liveChannels = @[];
@@ -51,7 +53,7 @@
     __block BOOL mergeDone = NO;
 
     void (^finishMerge)(void) = ^{
-        if (mergeDone) return;
+        if (mergeDone || generation != self.liveLoadGeneration) return;
         mergeDone = YES;
         self.liveChannels = [self mergeLiveChannels:collected];
         [self rebuildLiveGroupPopup];
@@ -68,6 +70,7 @@
             continue;
         }
         [self.config fetchStringFromURL:url completion:^(NSString * _Nullable text, NSError * _Nullable error) {
+            if (generation != self.liveLoadGeneration) return;
             if (!error && text.length > 0) {
                 for (TVLiveChannel *channel in [TVLiveSourceParser parseLiveChannelsFromText:text]) {
                     NSString *logo = [self liveLogoForChannel:channel source:sourceForRequest];
@@ -90,7 +93,7 @@
 
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(8.0 * NSEC_PER_SEC)),
                    dispatch_get_main_queue(), ^{
-        if (!mergeDone) {
+        if (generation == self.liveLoadGeneration && !mergeDone) {
             finishMerge();
         }
     });

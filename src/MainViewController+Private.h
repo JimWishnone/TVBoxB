@@ -19,7 +19,7 @@ static NSString *const kTVBoxSearchKeywordsKey = @"TVBoxSearchKeywords";
 static NSString *const kTVBoxFavoriteDragType = @"com.TVBox.favorite.drag";
 static NSString *const kTVBoxUseVLCKey = @"TVBoxUseVLCPlayback";
 static const NSUInteger kTVBoxHistoryLimit = 30;
-static const NSUInteger kTVBoxSearchKeywordsLimit = 12;
+static const NSUInteger kTVBoxSearchKeywordsLimit = 8;
 
 // —— 共享工具函数 ——
 static inline NSString *TVFirstCharacter(NSString *name) {
@@ -30,6 +30,16 @@ static inline NSString *TVFirstCharacter(NSString *name) {
 
 static inline NSImage *TVLetterIcon(NSString *name) {
     NSString *letter = TVFirstCharacter(name);
+    // 频道首字母图标缓存：避免列表滚动时对相同的字母反复重新绘制。
+    static NSCache<NSString *, NSImage *> *cache = nil;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        cache = [[NSCache alloc] init];
+        cache.countLimit = 256;
+    });
+    NSImage *cached = [cache objectForKey:letter];
+    if (cached) return cached;
+
     NSSize size = NSMakeSize(24, 24);
     NSImage *image = [[NSImage alloc] initWithSize:size];
     [image lockFocus];
@@ -45,6 +55,7 @@ static inline NSImage *TVLetterIcon(NSString *name) {
                                     (size.height - letterSize.height) / 2.0)
          withAttributes:attrs];
     [image unlockFocus];
+    [cache setObject:image forKey:letter];
     return image;
 }
 
@@ -94,7 +105,7 @@ static inline NSUInteger TVLevenshteinDistance(NSString *a, NSString *b) {
 }
 
 // —— 类扩展（私有属性 + 协议） ——
-@interface MainViewController () <NSTableViewDataSource, NSTableViewDelegate, NSCollectionViewDataSource, NSCollectionViewDelegate, NSSearchFieldDelegate>
+@interface MainViewController () <NSTableViewDataSource, NSTableViewDelegate, NSSearchFieldDelegate>
 
 @property (nonatomic, strong) ConfigManager *config;
 
@@ -115,10 +126,10 @@ static inline NSUInteger TVLevenshteinDistance(NSString *a, NSString *b) {
 @property (nonatomic, strong) NSTableView *sourcesTable;
 @property (nonatomic, strong) NSArray<NSDictionary *> *sourceRows;
 @property (nonatomic, strong) NSMutableSet<NSString *> *unavailableSourceURLs;
-@property (nonatomic, strong) NSWindow *checkingPanel;
+@property (nonatomic, strong, nullable) NSWindow *checkingPanel;
 @property (nonatomic, assign) NSInteger availabilityCheckGeneration;
-@property (nonatomic, strong) NSWindow *vlcCheckPanel;
-@property (nonatomic, strong) NSTextField *vlcCheckStatusLabel;
+@property (nonatomic, strong, nullable) NSWindow *vlcCheckPanel;
+@property (nonatomic, strong, nullable) NSTextField *vlcCheckStatusLabel;
 
 @property (nonatomic, strong) NSSearchField *searchField;
 @property (nonatomic, strong) NSCollectionView *searchCollectionView;
@@ -151,6 +162,7 @@ static inline NSUInteger TVLevenshteinDistance(NSString *a, NSString *b) {
 @property (nonatomic, strong) NSArray<TVLiveChannel *> *liveChannels;
 @property (nonatomic, strong) NSArray<TVLiveChannel *> *displayedLiveChannels;
 @property (nonatomic, copy) NSSortDescriptor *liveSortDescriptor;
+@property (nonatomic, assign) NSInteger liveLoadGeneration;
 @property (nonatomic, assign) NSInteger liveEPGGeneration;
 
 @property (nonatomic, strong) NSTextField *vodConfigURLField;
@@ -164,21 +176,21 @@ static inline NSUInteger TVLevenshteinDistance(NSString *a, NSString *b) {
 
 @property (nonatomic, strong) NSTableView *historyTable;
 @property (nonatomic, strong) NSMutableArray<TVHistoryItem *> *historyItems;
-@property (nonatomic, strong) TVHistoryItem *currentHistoryItem;
+@property (nonatomic, strong, nullable) TVHistoryItem *currentHistoryItem;
 
 @property (nonatomic, strong) NSTableView *favoritesTable;
 @property (nonatomic, strong) NSMutableArray<TVFavoriteItem *> *favoritesItems;
 
-@property (nonatomic, strong) NSWindow *playerWindow;
+@property (nonatomic, strong, nullable) NSWindow *playerWindow;
 @property (nonatomic, strong) NSTextField *statusLabel;
 
 // 节目单模态窗口（直播频道点击“节目单”链接后弹出）
-@property (nonatomic, strong) NSWindow *programModalWindow;
-@property (nonatomic, strong) NSTableView *programTable;
-@property (nonatomic, strong) NSArray<TVLiveProgram *> *programModalItems;
+@property (nonatomic, strong, nullable) NSWindow *programModalWindow;
+@property (nonatomic, strong, nullable) NSTableView *programTable;
+@property (nonatomic, strong, nullable) NSArray<TVLiveProgram *> *programModalItems;
 
 // 视频详情模态窗口（点播列表点击后展示介绍信息与可播放列表）
-@property (nonatomic, strong) NSWindow *detailModalWindow;
+@property (nonatomic, strong, nullable) NSWindow *detailModalWindow;
 @property (nonatomic, strong) NSPopUpButton *detailModalLinePopup;
 @property (nonatomic, strong) NSPopUpButton *detailModalEpisodePopup;
 @property (nonatomic, strong) NSButton *detailModalFavoriteButton;
@@ -268,7 +280,7 @@ static inline NSUInteger TVLevenshteinDistance(NSString *a, NSString *b) {
 - (void)rebuildSearchKeywordsBar;
 - (void)searchKeywordChipClicked:(id)sender;
 - (void)searchKeywordDeleteClicked:(id)sender;
-- (void)performSearch:(id)sender;
+- (void)performSearch:(nullable id)sender;
 - (double)searchSimilarityScore:(NSString *)keyword video:(TVVideo *)video;
 - (double)similarityBetweenKeyword:(NSString *)keyword andTitle:(NSString *)title;
 - (NSArray<TVVideo *> *)videosFromList:(id)list;
@@ -365,7 +377,7 @@ static inline NSUInteger TVLevenshteinDistance(NSString *a, NSString *b) {
 - (NSString *)formatHistoryDate:(NSDate *)date;
 @end
 
-@interface MainViewController (Tables)
+@interface MainViewController (Tables) <NSCollectionViewDataSource, NSCollectionViewDelegate>
 - (NSInteger)numberOfRowsInTableView:(NSTableView *)tableView;
 - (NSView *)tableView:(NSTableView *)tableView viewForTableColumn:(NSTableColumn *)tableColumn row:(NSInteger)row;
 - (void)loadLiveLogoForChannel:(TVLiveChannel *)channel intoCell:(TVLiveIconCell *)cell;

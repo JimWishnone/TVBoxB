@@ -102,6 +102,7 @@
     if (self.useVLC) {
         [self setLoadingVisible:YES];
         [self.vlcPlayerView playURL:urlString];
+        [self applyPlaybackRate];
         [self updatePlayPauseButton];
         if (self.pendingSeekTime > 0) {
             NSTimeInterval time = self.pendingSeekTime;
@@ -111,11 +112,11 @@
         [self.vlcTickTimer invalidate];
         __weak typeof(self) weakSelf = self;
         self.vlcTickTimer = [NSTimer scheduledTimerWithTimeInterval:0.5 repeats:YES block:^(NSTimer * _Nonnull timer) {
-            [weakSelf handlePlaybackTimeTick];
+            __strong typeof(weakSelf) strongSelf = weakSelf;
+            if (!strongSelf) return;
+            [strongSelf updateVLCLoadingIndicator];
+            [strongSelf handlePlaybackTimeTick];
         }];
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            [self setLoadingVisible:NO];
-        });
         return;
     }
 
@@ -123,6 +124,8 @@
 
     AVPlayerItem *item = [AVPlayerItem playerItemWithURL:url];
     item.preferredForwardBufferDuration = (self.video != nil) ? 30.0 : 3.0;
+    // 使用 Varispeed 音调算法，以支持 2.0 倍以上的高速播放
+    item.audioTimePitchAlgorithm = AVAudioTimePitchAlgorithmVarispeed;
     self.currentItem = item;
     [item addObserver:self forKeyPath:@"status" options:NSKeyValueObservingOptionNew context:PlayerItemStatusContext];
     [item addObserver:self forKeyPath:@"playbackBufferEmpty" options:NSKeyValueObservingOptionNew context:PlayerBufferContext];
@@ -138,6 +141,7 @@
     }
     [player replaceCurrentItemWithPlayerItem:item];
     [player play];
+    [self applyPlaybackRate];
     [self updatePlayPauseButton];
 }
 @end

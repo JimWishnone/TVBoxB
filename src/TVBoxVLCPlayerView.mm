@@ -326,6 +326,12 @@ static void TVBoxVLCInitInstance(void) {
     return (NSTimeInterval)t / 1000.0;
 }
 
+- (BOOL)isBuffering {
+    if (!_player) return NO;
+    libvlc_state_t state = libvlc_media_player_get_state(_player);
+    return state == libvlc_Opening || state == libvlc_Buffering;
+}
+
 - (void)setRate:(float)rate {
     if (!_player) return;
     _rate = rate;

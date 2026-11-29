@@ -82,6 +82,17 @@ static NSString * const kTVBoxUseVLCKey = @"TVBoxUseVLCPlayback";
     [self.episodePopup setTarget:self];
     [self.episodePopup setAction:@selector(episodeChanged:)];
 
+    // 播放倍速选择：仅点播时显示，支持 1.0 / 1.5 / 2.0 / 4.0 倍速
+    self.speedPopup = [[NSPopUpButton alloc] init];
+    self.speedPopup.font = [NSFont systemFontOfSize:12];
+    [self.speedPopup addItemsWithTitles:@[@"1.0x", @"1.5x", @"2.0x", @"4.0x"]];
+    [self.speedPopup selectItemAtIndex:0];
+    [self.speedPopup setTarget:self];
+    [self.speedPopup setAction:@selector(speedChanged:)];
+    self.speedPopup.toolTip = @"播放倍速";
+    self.speedPopup.hidden = YES;
+    self.playbackRate = 1.0;
+
     self.hintLabel = [NSTextField labelWithString:@"↑↓ 切换频道　←→ 切换线路"];
     self.hintLabel.font = [NSFont systemFontOfSize:12];
     self.hintLabel.textColor = [NSColor colorWithCalibratedWhite:0.85 alpha:1.0];
@@ -115,7 +126,7 @@ static NSString * const kTVBoxUseVLCKey = @"TVBoxUseVLCPlayback";
     }];
     self.skipButton.hidden = YES;
 
-    self.controlBar = [NSStackView stackViewWithViews:@[self.playPauseButton, self.skipButton, self.channelPrevButton, self.channelNextButton, self.sourcePopup, self.linePrevButton, self.lineNextButton, self.episodePopup, self.hintLabel, self.zoomButton, self.fullscreenButton]];
+    self.controlBar = [NSStackView stackViewWithViews:@[self.playPauseButton, self.skipButton, self.speedPopup, self.channelPrevButton, self.channelNextButton, self.sourcePopup, self.linePrevButton, self.lineNextButton, self.episodePopup, self.hintLabel, self.zoomButton, self.fullscreenButton]];
     self.controlBar.orientation = NSUserInterfaceLayoutOrientationHorizontal;
     self.controlBar.spacing = 8;
     self.controlBar.translatesAutoresizingMaskIntoConstraints = NO;
@@ -476,9 +487,33 @@ static NSCache<NSString *, NSImage *> *TVBoxWhiteSymbolCache(void) {
             [player pause];
         } else {
             [player play];
+            // 恢复播放时应用用户选择的倍速
+            [self applyPlaybackRate];
         }
     }
     [self updatePlayPauseButton];
+}
+
+- (void)speedChanged:(NSPopUpButton *)sender {
+    static const CGFloat kPlaybackRates[] = {1.0, 1.5, 2.0, 4.0};
+    NSInteger index = sender.indexOfSelectedItem;
+    if (index < 0 || index > 3) index = 0;
+    self.playbackRate = kPlaybackRates[index];
+    [self applyPlaybackRate];
+}
+
+// 将当前选择的倍速应用到正在使用的播放器
+- (void)applyPlaybackRate {
+    if (self.useVLC) {
+        [self.vlcPlayerView setRate:(float)self.playbackRate];
+        return;
+    }
+    AVPlayer *player = self.playerView.player;
+    if (!player) return;
+    // 仅正在播放时设置速率，避免暂停状态下意外恢复播放；恢复播放时会重新应用
+    if (player.rate > 0) {
+        player.rate = self.playbackRate;
+    }
 }
 
 - (void)updatePlayPauseButton {
@@ -510,6 +545,7 @@ static NSCache<NSString *, NSImage *> *TVBoxWhiteSymbolCache(void) {
     self.pendingSeekTime = 0;
     self.titleLabel.stringValue = video.name ?: @"";
     self.episodePopup.hidden = NO;
+    self.speedPopup.hidden = NO;
     self.hintLabel.hidden = YES;
     self.channelPrevButton.hidden = YES;
     self.channelNextButton.hidden = YES;
@@ -588,6 +624,7 @@ static NSCache<NSString *, NSImage *> *TVBoxWhiteSymbolCache(void) {
         self.view.window.title = channel.name;
     }
     self.episodePopup.hidden = YES;
+    self.speedPopup.hidden = YES;
     self.hintLabel.hidden = NO;
     self.channelPrevButton.hidden = NO;
     self.channelNextButton.hidden = NO;

@@ -52,6 +52,15 @@
     [self setLoadingVisible:buffering];
 }
 
+// VLC 没有 AVPlayerItem 的缓冲 KVO，按 libVLC 播放状态实时刷新等待提示。
+// 仅在显示状态需要变化时调用，避免每 0.5 秒重启一次指示器动画。
+- (void)updateVLCLoadingIndicator {
+    BOOL buffering = [self.vlcPlayerView isBuffering];
+    if (self.loadingContainer.hidden == buffering) {
+        [self setLoadingVisible:buffering];
+    }
+}
+
 // 直播视频无法正确播放时，自动切换到下一线路
 - (void)handlePlaybackFailure {
     if (self.liveLines.count <= 1) {

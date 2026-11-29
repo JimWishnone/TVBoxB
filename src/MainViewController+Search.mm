@@ -38,6 +38,10 @@
                 [self.searchKeywords addObject:(NSString *)item];
             }
         }
+        // 历史数据可能超过需求上限（如旧版本保存了更多条），加载时同样截断到上限
+        while (self.searchKeywords.count > kTVBoxSearchKeywordsLimit) {
+            [self.searchKeywords removeLastObject];
+        }
     }
 }
 
@@ -91,8 +95,6 @@
         chip.controlSize = NSControlSizeSmall;
         chip.font = [NSFont systemFontOfSize:12];
         chip.toolTip = @"点击重新搜索";
-        chip.image = [NSImage imageWithSystemSymbolName:@"magnifyingglass" accessibilityDescription:@"搜索"];
-        chip.imagePosition = NSImageLeading;
         [chip sizeToFit];
         CGFloat chipWidth = MAX(chip.fittingSize.width + 12, 40);
         chip.frame = NSMakeRect(x, (barHeight - chipHeight) / 2.0, chipWidth, chipHeight);
@@ -111,6 +113,20 @@
 
         x += chipWidth + 2 + deleteWidth + spacing;
     }
+
+    // 「清除」按钮：一键清空所有搜索关键词
+    NSButton *clearButton = [NSButton buttonWithTitle:@"清除" target:self action:@selector(clearAllSearchKeywords:)];
+    clearButton.bezelStyle = NSBezelStyleRounded;
+    clearButton.controlSize = NSControlSizeSmall;
+    clearButton.font = [NSFont systemFontOfSize:12];
+    clearButton.image = [NSImage imageWithSystemSymbolName:@"trash" accessibilityDescription:@"清除"];
+    clearButton.imagePosition = NSImageLeading;
+    clearButton.toolTip = @"清除所有搜索关键词";
+    [clearButton sizeToFit];
+    CGFloat clearWidth = MAX(clearButton.fittingSize.width + 12, 48);
+    clearButton.frame = NSMakeRect(x + spacing, (barHeight - chipHeight) / 2.0, clearWidth, chipHeight);
+    [self.searchKeywordsBar addSubview:clearButton];
+    x += spacing + clearWidth + spacing;
 
     self.searchKeywordsBar.frame = NSMakeRect(0, 0, x, barHeight);
     [self.searchKeywordsScroll reflectScrolledClipView:self.searchKeywordsScroll.contentView];
@@ -134,7 +150,14 @@
     [self rebuildSearchKeywordsBar];
 }
 
-- (void)performSearch:(id)sender {
+// 一键清除所有搜索关键词
+- (void)clearAllSearchKeywords:(id)sender {
+    [self.searchKeywords removeAllObjects];
+    [[NSUserDefaults standardUserDefaults] setObject:@[] forKey:kTVBoxSearchKeywordsKey];
+    [self rebuildSearchKeywordsBar];
+}
+
+- (void)performSearch:(nullable id)sender {
     NSString *keyword = [self.searchField.stringValue stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
     if (keyword.length == 0) {
         self.searchResults = @[];

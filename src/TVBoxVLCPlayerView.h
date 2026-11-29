@@ -23,6 +23,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)seekToTime:(NSTimeInterval)seconds;
 - (NSTimeInterval)currentTime;
 - (NSTimeInterval)duration;
+// 当前是否处于打开/缓冲状态，用于显示真实的加载提示
+- (BOOL)isBuffering;
 - (void)setRate:(float)rate;
 - (void)dealloc;
 
