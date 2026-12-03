@@ -11,6 +11,24 @@
     title.font = [NSFont systemFontOfSize:18 weight:NSFontWeightSemibold];
     title.translatesAutoresizingMaskIntoConstraints = NO;
 
+    // ---- 主题外观（深色 / 浅色 / 跟随系统，选择后立即生效） ----
+    NSTextField *appearanceTitle = [NSTextField labelWithString:@"主题外观"];
+    appearanceTitle.font = [NSFont systemFontOfSize:14 weight:NSFontWeightSemibold];
+    appearanceTitle.translatesAutoresizingMaskIntoConstraints = NO;
+
+    self.themeDarkButton = [self makeThemeOptionButtonWithTitle:@"深色模式"
+                                                         symbol:@"moon.fill"];
+    self.themeLightButton = [self makeThemeOptionButtonWithTitle:@"浅色模式"
+                                                          symbol:@"sun.max.fill"];
+    self.themeSystemButton = [self makeThemeOptionButtonWithTitle:@"跟随系统"
+                                                           symbol:@"desktopcomputer"];
+
+    // 深浅模式提示
+    NSTextField *appearanceHint = [NSTextField labelWithString:@"选择后立即生效；「跟随系统」随 macOS 外观自动切换。"];
+    appearanceHint.font = [NSFont systemFontOfSize:12];
+    appearanceHint.textColor = [NSColor secondaryLabelColor];
+    appearanceHint.translatesAutoresizingMaskIntoConstraints = NO;
+
     NSTextField *hintLabel = [NSTextField labelWithString:@"视频数据源分为两个部分：点播数据源（主数据源，必填）与直播视频源（专属直播的数据源，选填）。点播数据源仅支持填写一个 URL，可点击输入框旁的「验证」按钮单独验证，保存前也会进行可访问、可解析验证；若该地址包含直播数据源，可从中选择一个保存到直播数据源。修改后点击「保存并重新加载」立即生效。"];
     hintLabel.translatesAutoresizingMaskIntoConstraints = NO;
     hintLabel.font = [NSFont systemFontOfSize:12];
@@ -68,8 +86,7 @@
     self.liveValidationResultLabel.translatesAutoresizingMaskIntoConstraints = NO;
 
     // ---- 保存 ----
-    NSButton *saveButton = [NSButton buttonWithTitle:@"保存并重新加载" target:self action:@selector(saveConfigURLAction:)];
-    saveButton.bezelStyle = NSBezelStyleRounded;
+    NSButton *saveButton = [TVGradientButton buttonWithTitle:@"保存并重新加载" target:self action:@selector(saveConfigURLAction:)];
     saveButton.image = [NSImage imageWithSystemSymbolName:@"checkmark.circle" accessibilityDescription:@"保存"];
     saveButton.imagePosition = NSImageLeading;
     saveButton.translatesAutoresizingMaskIntoConstraints = NO;
@@ -113,6 +130,11 @@
     self.vlcPlaybackSwitch.translatesAutoresizingMaskIntoConstraints = NO;
 
     [container addSubview:title];
+    [container addSubview:appearanceTitle];
+    [container addSubview:self.themeDarkButton];
+    [container addSubview:self.themeLightButton];
+    [container addSubview:self.themeSystemButton];
+    [container addSubview:appearanceHint];
     [container addSubview:hintLabel];
     [container addSubview:vodTitle];
     [container addSubview:self.vodConfigURLField];
@@ -136,7 +158,29 @@
         [title.topAnchor constraintEqualToAnchor:container.topAnchor constant:16],
         [title.leadingAnchor constraintEqualToAnchor:container.leadingAnchor constant:16],
 
-        [hintLabel.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:10],
+        [appearanceTitle.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:14],
+        [appearanceTitle.leadingAnchor constraintEqualToAnchor:container.leadingAnchor constant:16],
+
+        [self.themeDarkButton.topAnchor constraintEqualToAnchor:appearanceTitle.bottomAnchor constant:10],
+        [self.themeDarkButton.leadingAnchor constraintEqualToAnchor:container.leadingAnchor constant:16],
+        [self.themeDarkButton.widthAnchor constraintEqualToConstant:130],
+        [self.themeDarkButton.heightAnchor constraintEqualToConstant:44],
+
+        [self.themeLightButton.topAnchor constraintEqualToAnchor:self.themeDarkButton.topAnchor],
+        [self.themeLightButton.leadingAnchor constraintEqualToAnchor:self.themeDarkButton.trailingAnchor constant:10],
+        [self.themeLightButton.widthAnchor constraintEqualToAnchor:self.themeDarkButton.widthAnchor],
+        [self.themeLightButton.heightAnchor constraintEqualToAnchor:self.themeDarkButton.heightAnchor],
+
+        [self.themeSystemButton.topAnchor constraintEqualToAnchor:self.themeDarkButton.topAnchor],
+        [self.themeSystemButton.leadingAnchor constraintEqualToAnchor:self.themeLightButton.trailingAnchor constant:10],
+        [self.themeSystemButton.widthAnchor constraintEqualToAnchor:self.themeDarkButton.widthAnchor],
+        [self.themeSystemButton.heightAnchor constraintEqualToAnchor:self.themeDarkButton.heightAnchor],
+
+        [appearanceHint.topAnchor constraintEqualToAnchor:self.themeDarkButton.bottomAnchor constant:10],
+        [appearanceHint.leadingAnchor constraintEqualToAnchor:container.leadingAnchor constant:16],
+        [appearanceHint.trailingAnchor constraintLessThanOrEqualToAnchor:container.trailingAnchor constant:-16],
+
+        [hintLabel.topAnchor constraintEqualToAnchor:appearanceHint.bottomAnchor constant:10],
         [hintLabel.leadingAnchor constraintEqualToAnchor:container.leadingAnchor constant:16],
         [hintLabel.trailingAnchor constraintEqualToAnchor:container.trailingAnchor constant:-16],
 
@@ -200,7 +244,50 @@
     [self loadConfigURLRows];
     [self loadHistorySettings];
     [self loadVLCSetting];
+    [self refreshThemeOptionStates];
     return container;
+}
+
+#pragma mark - 主题外观
+
+// 创建主题选择卡片按钮
+- (TVThemeOptionButton *)makeThemeOptionButtonWithTitle:(NSString *)title symbol:(NSString *)symbol {
+    TVThemeOptionButton *button = [TVThemeOptionButton buttonWithTitle:title
+                                                                target:self
+                                                                action:@selector(themeOptionClicked:)];
+    button.image = [NSImage imageWithSystemSymbolName:symbol accessibilityDescription:title];
+    button.imagePosition = NSImageLeading;
+    button.translatesAutoresizingMaskIntoConstraints = NO;
+    button.toolTip = [NSString stringWithFormat:@"切换为%@", title];
+    return button;
+}
+
+// 点击主题选项：立即应用并持久化
+- (void)themeOptionClicked:(id)sender {
+    TVThemeOptionButton *button = (TVThemeOptionButton *)sender;
+    TVThemeMode newMode;
+    if (button == self.themeDarkButton) {
+        newMode = TVThemeModeDark;
+    } else if (button == self.themeLightButton) {
+        newMode = TVThemeModeLight;
+    } else {
+        newMode = TVThemeModeSystem;
+    }
+    if (TVAuroraTheme.shared.mode != newMode) {
+        TVAuroraTheme.shared.mode = newMode; // setMode 内部会立即应用外观
+        [self setStatus:[NSString stringWithFormat:@"主题已切换为「%@」",
+                         newMode == TVThemeModeDark ? @"深色" :
+                         (newMode == TVThemeModeLight ? @"浅色" : @"跟随系统")]];
+    }
+    [self refreshThemeOptionStates];
+}
+
+// 同步三个主题卡片的选中态
+- (void)refreshThemeOptionStates {
+    TVThemeMode mode = TVAuroraTheme.shared.mode;
+    self.themeDarkButton.themeSelected = (mode == TVThemeModeDark);
+    self.themeLightButton.themeSelected = (mode == TVThemeModeLight);
+    self.themeSystemButton.themeSelected = (mode == TVThemeModeSystem);
 }
 
 @end

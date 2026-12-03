@@ -1,5 +1,6 @@
 #import "AppDelegate.h"
 #import "MainViewController.h"
+#import "TVAuroraTheme.h"
 
 // 主窗体尺寸/位置持久化键
 static NSString * const kTVBoxMainWindowFrameKey = @"TVBoxMainWindowFrame";
@@ -54,6 +55,9 @@ static NSString * const kTVBoxMainWindowFrameKey = @"TVBoxMainWindowFrame";
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification *)notification {
+    // 应用持久化的主题模式（深色 / 浅色 / 跟随系统），让外观在窗口创建前就生效
+    [[TVAuroraTheme shared] applyMode];
+
     // 设置应用图标（Dock / 切换器），使用 appImages/T.svg 生成的 AppIcon.icns
     NSString *iconPath = [[NSBundle mainBundle] pathForResource:@"AppIcon" ofType:@"icns"];
     if (iconPath) {

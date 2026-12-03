@@ -90,9 +90,7 @@
     x += prefixWidth + spacing;
 
     for (NSString *keyword in self.searchKeywords) {
-        NSButton *chip = [NSButton buttonWithTitle:keyword target:self action:@selector(searchKeywordChipClicked:)];
-        chip.bezelStyle = NSBezelStyleRounded;
-        chip.controlSize = NSControlSizeSmall;
+        TVChipButton *chip = [TVChipButton buttonWithTitle:keyword target:self action:@selector(searchKeywordChipClicked:)];
         chip.font = [NSFont systemFontOfSize:12];
         chip.toolTip = @"点击重新搜索";
         [chip sizeToFit];
@@ -312,9 +310,11 @@
 }
 
 - (NSButton *)categoryButtonWithTitle:(NSString *)title typeId:(NSInteger)typeId {
-    NSButton *button = [NSButton buttonWithTitle:title target:self action:@selector(categoryButtonClicked:)];
-    button.bezelStyle = NSBezelStyleRounded;
+    TVChipButton *button = [TVChipButton buttonWithTitle:title
+                                                  target:self
+                                                  action:@selector(categoryButtonClicked:)];
     button.tag = typeId;
+    button.font = [NSFont systemFontOfSize:13];
     button.image = [NSImage imageWithSystemSymbolName:(typeId == 0 ? @"square.grid.2x2" : @"film")
                                  accessibilityDescription:title];
     button.imagePosition = NSImageLeading;
@@ -329,9 +329,11 @@
 
 - (void)updateCategoryButtonStates {
     for (NSView *subview in self.categoryContentView.subviews) {
-        if ([subview isKindOfClass:[NSButton class]]) {
-            NSButton *button = (NSButton *)subview;
-            button.state = (button.tag == self.selectedCategoryId) ? NSControlStateValueOn : NSControlStateValueOff;
+        if ([subview isKindOfClass:[TVChipButton class]]) {
+            TVChipButton *button = (TVChipButton *)subview;
+            BOOL selected = (button.tag == self.selectedCategoryId);
+            button.state = selected ? NSControlStateValueOn : NSControlStateValueOff;
+            button.chipSelected = selected;
         }
     }
 }

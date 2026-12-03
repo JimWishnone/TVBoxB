@@ -46,11 +46,10 @@
     }
 
     if (tableView == self.sidebar) {
-        NSString *identifier = @"SidebarCell";
-        NSTableCellView *cell = [tableView makeViewWithIdentifier:identifier owner:self];
+        TVSidebarCellView *cell = [tableView makeViewWithIdentifier:@"SidebarCell" owner:self];
         if (!cell) {
-            cell = [[NSTableCellView alloc] init];
-            cell.identifier = identifier;
+            cell = [[TVSidebarCellView alloc] initWithFrame:NSZeroRect];
+            cell.identifier = @"SidebarCell";
             NSImageView *imageView = [[NSImageView alloc] init];
             imageView.translatesAutoresizingMaskIntoConstraints = NO;
             imageView.imageScaling = NSImageScaleProportionallyUpOrDown;
@@ -62,7 +61,7 @@
             [cell addSubview:textField];
             cell.textField = textField;
             [NSLayoutConstraint activateConstraints:@[
-                [imageView.leadingAnchor constraintEqualToAnchor:cell.leadingAnchor constant:8],
+                [imageView.leadingAnchor constraintEqualToAnchor:cell.leadingAnchor constant:14],
                 [imageView.centerYAnchor constraintEqualToAnchor:cell.centerYAnchor],
                 [imageView.widthAnchor constraintEqualToConstant:18],
                 [imageView.heightAnchor constraintEqualToConstant:18],
@@ -74,6 +73,8 @@
         if (row < (NSInteger)self.sidebarItems.count) {
             cell.textField.stringValue = self.sidebarItems[row];
             cell.imageView.image = [self sidebarIconForRow:row];
+            // macOS 26+ 忽略 rowView 选中绘制，选中态改由 cell 内部渲染渐变胶囊
+            [cell setAuroraSelected:[tableView.selectedRowIndexes containsIndex:row]];
         }
         return cell;
     }
@@ -276,6 +277,16 @@
 
 #pragma mark - NSTableViewDelegate
 
+// 刷新侧边栏所有可见行的选中渐变胶囊与文字 / 图标颜色
+- (void)refreshSidebarCellStyles {
+    NSIndexSet *selected = self.sidebar.selectedRowIndexes;
+    for (NSInteger row = 0; row < (NSInteger)self.sidebar.numberOfRows; row++) {
+        TVSidebarCellView *cell = (TVSidebarCellView *)[self.sidebar viewAtColumn:0 row:row makeIfNecessary:NO];
+        if (![cell isKindOfClass:[TVSidebarCellView class]]) continue;
+        [cell setAuroraSelected:[selected containsIndex:row]];
+    }
+}
+
 - (void)tableView:(NSTableView *)tableView sortDescriptorsDidChange:(NSArray<NSSortDescriptor *> *)oldDescriptors {
     if (tableView != self.liveTable) return;
     self.liveSortDescriptor = tableView.sortDescriptors.firstObject;
@@ -289,6 +300,7 @@
         if (row >= 0) {
             [self showContentViewAtIndex:row];
         }
+        [self refreshSidebarCellStyles];
     }
 }
 

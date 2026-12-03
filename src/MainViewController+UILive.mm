@@ -11,8 +11,7 @@
     title.font = [NSFont systemFontOfSize:18 weight:NSFontWeightSemibold];
     title.translatesAutoresizingMaskIntoConstraints = NO;
 
-    NSButton *reloadButton = [NSButton buttonWithTitle:@"刷新" target:self action:@selector(reloadLiveAction:)];
-    reloadButton.bezelStyle = NSBezelStyleRounded;
+    NSButton *reloadButton = [TVGradientButton buttonWithTitle:@"刷新" target:self action:@selector(reloadLiveAction:)];
     reloadButton.image = [NSImage imageWithSystemSymbolName:@"arrow.clockwise" accessibilityDescription:@"刷新"];
     reloadButton.imagePosition = NSImageLeading;
     reloadButton.translatesAutoresizingMaskIntoConstraints = NO;
@@ -50,6 +49,7 @@
     self.liveTable.dataSource = self;
     self.liveTable.delegate = self;
     self.liveTable.usesAlternatingRowBackgroundColors = YES;
+    self.liveTable.backgroundColor = [TVAuroraTheme canvasColor];
     self.liveTable.rowHeight = 32;
     self.liveTable.target = self;
     self.liveTable.doubleAction = @selector(liveRowDoubleClicked:);

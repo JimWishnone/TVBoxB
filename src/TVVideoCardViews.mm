@@ -1,6 +1,7 @@
 #import "TVVideoCardViews.h"
 #import "Models.h"
 #import "TVImageLoader.h"
+#import "TVAuroraTheme.h"
 #import <QuartzCore/QuartzCore.h>
 
 @implementation TVPosterImageView
@@ -43,18 +44,51 @@
 
 @end
 
+// Aurora 暖调玻璃卡片根视图：圆角 12、玻璃填充、细描边，随深浅模式自动切换
+@interface TVAuroraCardView : NSView
+@end
+
+@implementation TVAuroraCardView
+
+- (instancetype)initWithFrame:(NSRect)frameRect {
+    self = [super initWithFrame:frameRect];
+    if (self) {
+        self.wantsLayer = YES;
+        self.layer.cornerRadius = 12;
+        [self tvUpdateCardColors];
+    }
+    return self;
+}
+
+- (void)viewDidChangeEffectiveAppearance {
+    [super viewDidChangeEffectiveAppearance];
+    [self tvUpdateCardColors];
+}
+
+- (void)tvUpdateCardColors {
+    __block CGColorRef fill = NULL;
+    __block CGColorRef border = NULL;
+    [self.effectiveAppearance performAsCurrentDrawingAppearance:^{
+        fill = [TVAuroraTheme cardFillColor].CGColor;
+        border = [TVAuroraTheme borderColor].CGColor;
+    }];
+    self.layer.backgroundColor = fill;
+    self.layer.borderColor = border;
+}
+
+@end
+
 @implementation VODCollectionItem
 
 - (void)loadView {
-    NSView *root = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 160, 210)];
-    root.wantsLayer = YES;
-    root.layer.cornerRadius = 6;
+    TVAuroraCardView *root = [[TVAuroraCardView alloc] initWithFrame:NSMakeRect(0, 0, 160, 210)];
+    root.layer.borderWidth = 1;
 
     self.posterView = [[TVPosterImageView alloc] init];
     self.posterView.translatesAutoresizingMaskIntoConstraints = NO;
     self.posterView.imageScaling = NSImageScaleProportionallyUpOrDown;
     self.posterView.wantsLayer = YES;
-    self.posterView.layer.cornerRadius = 6;
+    self.posterView.layer.cornerRadius = 8;
     self.posterView.layer.masksToBounds = YES;
     self.posterView.layer.backgroundColor = [NSColor clearColor].CGColor;
 
@@ -159,10 +193,17 @@
 - (void)setSelected:(BOOL)selected {
     [super setSelected:selected];
     if (selected) {
-        self.view.layer.borderWidth = 3.0;
-        self.view.layer.borderColor = [NSColor controlAccentColor].CGColor;
+        // Aurora 选中态：品牌强调描边 + 暖调光晕
+        self.view.layer.borderColor = [TVAuroraTheme accent].CGColor;
+        self.view.layer.borderWidth = 1.5;
+        self.view.layer.shadowColor = [TVAuroraTheme accent].CGColor;
+        self.view.layer.shadowOpacity = 0.35;
+        self.view.layer.shadowRadius = 10;
+        self.view.layer.shadowOffset = CGSizeMake(0, 3);
     } else {
-        self.view.layer.borderWidth = 0.0;
+        [(TVAuroraCardView *)self.view tvUpdateCardColors];
+        self.view.layer.borderWidth = 1;
+        self.view.layer.shadowOpacity = 0;
     }
 }
 

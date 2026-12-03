@@ -39,13 +39,16 @@
     }
     self.contentViewPinConstraints = pinSets;
 
-    // 侧边栏使用彩色渐变色背景，提升视觉效果，同时保持默认 macOS 界面风格。
-    TVGradientView *sidebarBackground = [[TVGradientView alloc] initWithColors:@[
-        [NSColor colorWithCalibratedRed:0.80 green:0.86 blue:0.98 alpha:1.0],
-        [NSColor colorWithCalibratedRed:0.98 green:0.86 blue:0.96 alpha:1.0],
-    ]];
+    // 侧边栏使用 Aurora 暖调环境光背景（画布底色 + 低透明度极光渐变，随深浅模式自动切换）。
+    TVAuroraAmbientView *sidebarBackground = [[TVAuroraAmbientView alloc] init];
     sidebarBackground.translatesAutoresizingMaskIntoConstraints = NO;
     [root addSubview:sidebarBackground];
+
+    // 主内容区画布底色（暖白 / 暖黑，随深浅模式自动切换）。
+    // 注意插到 contentContainer 之下，避免遮挡内容。
+    TVCanvasView *contentCanvas = [[TVCanvasView alloc] init];
+    contentCanvas.translatesAutoresizingMaskIntoConstraints = NO;
+    [root addSubview:contentCanvas positioned:NSWindowBelow relativeTo:self.contentContainer];
 
     NSScrollView *sidebarScroll = [[NSScrollView alloc] init];
     sidebarScroll.translatesAutoresizingMaskIntoConstraints = NO;
@@ -74,6 +77,11 @@
         [sidebarBackground.bottomAnchor constraintEqualToAnchor:root.bottomAnchor],
         [sidebarBackground.widthAnchor constraintEqualToConstant:200],
 
+        [contentCanvas.topAnchor constraintEqualToAnchor:root.topAnchor],
+        [contentCanvas.leadingAnchor constraintEqualToAnchor:separator.trailingAnchor],
+        [contentCanvas.trailingAnchor constraintEqualToAnchor:root.trailingAnchor],
+        [contentCanvas.bottomAnchor constraintEqualToAnchor:root.bottomAnchor],
+
         [sidebarScroll.topAnchor constraintEqualToAnchor:root.topAnchor],
         [sidebarScroll.leadingAnchor constraintEqualToAnchor:root.leadingAnchor],
         [sidebarScroll.bottomAnchor constraintEqualToAnchor:root.bottomAnchor],
@@ -96,6 +104,7 @@
 
     [self.sidebar selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
     [self showContentViewAtIndex:0];
+    [self refreshSidebarCellStyles];
 }
 
 - (void)buildSidebar {
@@ -106,6 +115,11 @@
     self.sidebar.headerView = nil;
     self.sidebar.rowSizeStyle = NSTableViewRowSizeStyleLarge;
     self.sidebar.style = NSTableViewStyleSourceList;
+    // macOS 26+ 新设计系统下 SourceList 选中态由系统绘制且无法自定义，
+    // 改为禁用系统选中，由 TVSidebarCellView 在 cell 内渲染 Aurora 渐变胶囊。
+    self.sidebar.selectionHighlightStyle = NSTableViewSelectionHighlightStyleNone;
+    self.sidebar.backgroundColor = [NSColor clearColor];
+    self.sidebar.gridStyleMask = NSTableViewGridNone;
 
     NSTableColumn *column = [[NSTableColumn alloc] initWithIdentifier:@"sidebar"];
     column.resizingMask = NSTableColumnAutoresizingMask;
@@ -119,8 +133,7 @@
     title.font = [NSFont systemFontOfSize:18 weight:NSFontWeightSemibold];
     title.translatesAutoresizingMaskIntoConstraints = NO;
 
-    NSButton *refreshButton = [NSButton buttonWithTitle:@"刷新" target:self action:@selector(refreshDataSourcesAction:)];
-    refreshButton.bezelStyle = NSBezelStyleRounded;
+    NSButton *refreshButton = [TVGradientButton buttonWithTitle:@"刷新" target:self action:@selector(refreshDataSourcesAction:)];
     refreshButton.image = [NSImage imageWithSystemSymbolName:@"arrow.clockwise" accessibilityDescription:@"刷新"];
     refreshButton.imagePosition = NSImageLeading;
     refreshButton.translatesAutoresizingMaskIntoConstraints = NO;
@@ -130,6 +143,7 @@
     self.sourcesTable.dataSource = self;
     self.sourcesTable.delegate = self;
     self.sourcesTable.usesAlternatingRowBackgroundColors = YES;
+    self.sourcesTable.backgroundColor = [TVAuroraTheme canvasColor];
     self.sourcesTable.allowsColumnResizing = YES;
     self.sourcesTable.columnAutoresizingStyle = NSTableViewUniformColumnAutoresizingStyle;
     self.sourcesTable.target = self;
@@ -192,8 +206,7 @@
     [self.searchField setTarget:self];
     [self.searchField setAction:@selector(searchAction:)];
 
-    NSButton *searchButton = [NSButton buttonWithTitle:@"搜索" target:self action:@selector(searchAction:)];
-    searchButton.bezelStyle = NSBezelStyleRounded;
+    NSButton *searchButton = [TVGradientButton buttonWithTitle:@"搜索" target:self action:@selector(searchAction:)];
     searchButton.image = [NSImage imageWithSystemSymbolName:@"magnifyingglass" accessibilityDescription:@"搜索"];
     searchButton.imagePosition = NSImageLeading;
 
@@ -258,8 +271,7 @@
     [self.vodSearchField setTarget:self];
     [self.vodSearchField setAction:@selector(vodSearchAction:)];
 
-    NSButton *vodSearchButton = [NSButton buttonWithTitle:@"搜索" target:self action:@selector(vodSearchAction:)];
-    vodSearchButton.bezelStyle = NSBezelStyleRounded;
+    NSButton *vodSearchButton = [TVGradientButton buttonWithTitle:@"搜索" target:self action:@selector(vodSearchAction:)];
     vodSearchButton.image = [NSImage imageWithSystemSymbolName:@"magnifyingglass" accessibilityDescription:@"搜索"];
     vodSearchButton.imagePosition = NSImageLeading;
 
@@ -330,6 +342,7 @@
     self.favoritesTable.dataSource = self;
     self.favoritesTable.delegate = self;
     self.favoritesTable.usesAlternatingRowBackgroundColors = YES;
+    self.favoritesTable.backgroundColor = [TVAuroraTheme canvasColor];
     self.favoritesTable.rowHeight = 36;
     self.favoritesTable.allowsColumnResizing = YES;
     self.favoritesTable.columnAutoresizingStyle = NSTableViewUniformColumnAutoresizingStyle;
@@ -400,6 +413,7 @@
     self.historyTable.dataSource = self;
     self.historyTable.delegate = self;
     self.historyTable.usesAlternatingRowBackgroundColors = YES;
+    self.historyTable.backgroundColor = [TVAuroraTheme canvasColor];
     self.historyTable.rowHeight = 36;
     self.historyTable.allowsColumnResizing = YES;
     self.historyTable.columnAutoresizingStyle = NSTableViewUniformColumnAutoresizingStyle;
@@ -500,7 +514,8 @@
     collectionView.dataSource = self;
     collectionView.delegate = self;
     collectionView.selectable = YES;
-    collectionView.backgroundColors = @[[NSColor windowBackgroundColor]];
+    // Aurora 画布色（动态色，随深浅模式自动切换）
+    collectionView.backgroundColors = @[[TVAuroraTheme canvasColor]];
     [collectionView registerClass:[VODCollectionItem class] forItemWithIdentifier:kVODItemIdentifier];
     return collectionView;
 }
@@ -510,6 +525,7 @@
     scroll.translatesAutoresizingMaskIntoConstraints = NO;
     scroll.hasVerticalScroller = YES;
     scroll.autohidesScrollers = YES;
+    scroll.drawsBackground = NO;
     scroll.documentView = collectionView;
     return scroll;
 }

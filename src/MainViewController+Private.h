@@ -6,6 +6,7 @@
 #import "TVLiveSourceParser.h"
 #import "TVTableCellViews.h"
 #import "TVVideoCardViews.h"
+#import "TVAuroraTheme.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -44,7 +45,7 @@ static inline NSImage *TVLetterIcon(NSString *name) {
     NSImage *image = [[NSImage alloc] initWithSize:size];
     [image lockFocus];
     NSBezierPath *circle = [NSBezierPath bezierPathWithOvalInRect:NSMakeRect(0, 0, size.width, size.height)];
-    [[NSColor controlAccentColor] setFill];
+    [[TVAuroraTheme accent] setFill];
     [circle fill];
     NSDictionary *attrs = @{
         NSFontAttributeName: [NSFont boldSystemFontOfSize:12],
@@ -174,6 +175,11 @@ static inline NSUInteger TVLevenshteinDistance(NSString *a, NSString *b) {
 @property (nonatomic, strong) NSTextField *historyLimitField;
 @property (nonatomic, strong) NSButton *vlcPlaybackSwitch;
 
+// 设置页 · 主题外观（深色 / 浅色 / 跟随系统）
+@property (nonatomic, strong) TVThemeOptionButton *themeDarkButton;
+@property (nonatomic, strong) TVThemeOptionButton *themeLightButton;
+@property (nonatomic, strong) TVThemeOptionButton *themeSystemButton;
+
 @property (nonatomic, strong) NSTableView *historyTable;
 @property (nonatomic, strong) NSMutableArray<TVHistoryItem *> *historyItems;
 @property (nonatomic, strong, nullable) TVHistoryItem *currentHistoryItem;
@@ -225,6 +231,9 @@ static inline NSUInteger TVLevenshteinDistance(NSString *a, NSString *b) {
 
 @interface MainViewController (UISettings)
 - (NSView *)buildSettingsView;
+// 主题外观（深色 / 浅色 / 跟随系统）
+- (void)themeOptionClicked:(id)sender;
+- (void)refreshThemeOptionStates;
 @end
 
 @interface MainViewController (UIAbout)
@@ -380,6 +389,7 @@ static inline NSUInteger TVLevenshteinDistance(NSString *a, NSString *b) {
 @interface MainViewController (Tables) <NSCollectionViewDataSource, NSCollectionViewDelegate>
 - (NSInteger)numberOfRowsInTableView:(NSTableView *)tableView;
 - (NSView *)tableView:(NSTableView *)tableView viewForTableColumn:(NSTableColumn *)tableColumn row:(NSInteger)row;
+- (void)refreshSidebarCellStyles;
 - (void)loadLiveLogoForChannel:(TVLiveChannel *)channel intoCell:(TVLiveIconCell *)cell;
 - (void)tableView:(NSTableView *)tableView sortDescriptorsDidChange:(NSArray<NSSortDescriptor *> *)oldDescriptors;
 - (void)tableViewSelectionDidChange:(NSNotification *)notification;

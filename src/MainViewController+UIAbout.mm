@@ -7,10 +7,11 @@
 - (NSView *)buildAboutView {
     NSView *container = [[NSView alloc] init];
 
+    // Aurora 暖调品牌渐变：暖珊瑚 → 玫红 → 紫罗兰
     TVGradientView *background = [[TVGradientView alloc] initWithColors:@[
-        [NSColor colorWithCalibratedRed:0.28 green:0.45 blue:0.96 alpha:1.0],
-        [NSColor colorWithCalibratedRed:0.58 green:0.38 blue:0.96 alpha:1.0],
-        [NSColor colorWithCalibratedRed:0.94 green:0.38 blue:0.62 alpha:1.0],
+        [TVAuroraTheme coral],
+        [TVAuroraTheme rose],
+        [TVAuroraTheme violet],
     ]];
     background.translatesAutoresizingMaskIntoConstraints = NO;
     [container addSubview:background];

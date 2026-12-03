@@ -2,7 +2,7 @@
 #import "TVLiveSourceParser.h"
 #import <CoreFoundation/CFStringEncodingExt.h>
 
-NSString * const TVBoxHTTPUserAgent = @"Dalvik/2.1.0 (Linux; U; Android 11; TV Box Build/RP1A.200720.009)";
+NSString * const TVBoxHTTPUserAgent = @"okhttp/3.14";
 
 static NSString * const kUserConfigURLsKey = @"TVBoxUserConfigURLs";
 static NSString * const kUserLiveConfigURLsKey = @"TVBoxUserLiveConfigURLs";
@@ -15,6 +15,26 @@ static const NSInteger TVBoxMaxNetworkRetries = 2;
 static NSString *TVBoxVisitedKey(NSString *urlString) {
     NSString *trimmed = [urlString stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
     return [trimmed lowercaseString];
+}
+
+// 可选 Referer 规则表：键为 URL 的 host（小写），值为命中后自动附带的 Referer。
+// 部分直播源通过 Referer 做反盗链——无 Referer 时返回 302 跳转到站点首页而非真实数据。
+// 新增需要 Referer 的站点时，在此表追加对应 host 即可。
+static NSDictionary<NSString *, NSString *> *TVBoxRefererRules(void) {
+    static NSDictionary<NSString *, NSString *> *rules = nil;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        rules = @{
+            @"118.89.172.248": @"http://nn666.shop/",
+        };
+    });
+    return rules;
+}
+
+// 命中 Referer 规则时返回对应 Referer，未命中返回 nil（即不附带 Referer）。
+static NSString * _Nullable TVBoxRefererForHost(NSString *host) {
+    NSString *lower = [host lowercaseString];
+    return TVBoxRefererRules()[lower];
 }
 
 @interface ConfigManager ()
@@ -601,7 +621,14 @@ static NSString *TVBoxVisitedKey(NSString *urlString) {
 - (void)requestDataFromURL:(NSURL *)url retryRemaining:(NSInteger)retryRemaining completion:(void (^)(NSData * _Nullable, NSError * _Nullable))completion {
     NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url];
     request.timeoutInterval = 8.0;
+
     [request setValue:TVBoxHTTPUserAgent forHTTPHeaderField:@"User-Agent"];
+
+    // 可选 Referer：按 host 命中规则时附带，用于通过反盗链校验（如 zb.php）
+    NSString *referer = TVBoxRefererForHost(url.host);
+    if (referer.length > 0) {
+        [request setValue:referer forHTTPHeaderField:@"Referer"];
+    }
 
     [[[self tvSession] dataTaskWithRequest:request
         completionHandler:^(NSData * _Nullable data, NSURLResponse * _Nullable response, NSError * _Nullable error) {
