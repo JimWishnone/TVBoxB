@@ -59,6 +59,8 @@ extern void *PlayerBufferContext;
 
 @property (nonatomic, strong) AVPlayerItem *currentItem;
 @property (nonatomic, assign) NSInteger liveTriedLines;
+@property (nonatomic, assign) BOOL liveRefreshPending;
+@property (nonatomic, assign) BOOL liveRefreshAttempted;
 @property (nonatomic, assign) NSTimeInterval pendingSeekTime;
 @property (nonatomic, strong) NSTimer *stallRecoveryTimer;
 @property (nonatomic, strong) id playbackTimeObserver;
@@ -95,6 +97,7 @@ extern void *PlayerBufferContext;
 - (void)updateLoadingIndicator;
 - (void)updateVLCLoadingIndicator;
 - (void)handlePlaybackFailure;
+- (BOOL)refreshLiveChannelFromSourceAndRetry;
 - (void)showNetworkErrorAlert;
 - (void)playerItemDidStall:(NSNotification *)note;
 - (void)preflightURL:(NSURL *)url completion:(void (^)(BOOL reachable, NSInteger httpStatus))completion;

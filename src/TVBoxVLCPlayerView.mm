@@ -1,4 +1,5 @@
 #import "TVBoxVLCPlayerView.h"
+#import "ConfigManager.h"
 #import <vlc/vlc.h>
 #import <dlfcn.h>
 
@@ -279,6 +280,15 @@ static void TVBoxVLCInitInstance(void) {
         NSLog(@"[TVBoxVLC] ERROR: failed to create media from URL");
         return;
     }
+
+    // 附带 Referer / User-Agent，避免反盗链站点无 Referer 时被重定向到首页导致无法播放
+    NSString *referer = [ConfigManager refererForURL:[NSURL URLWithString:urlString]];
+    if (referer.length > 0) {
+        NSString *refererOpt = [NSString stringWithFormat:@":http-referrer=%@", referer];
+        libvlc_media_add_option(_media, [refererOpt cStringUsingEncoding:NSUTF8StringEncoding]);
+    }
+    NSString *uaOpt = [NSString stringWithFormat:@":http-user-agent=%@", TVBoxHTTPUserAgent];
+    libvlc_media_add_option(_media, [uaOpt cStringUsingEncoding:NSUTF8StringEncoding]);
 
     libvlc_media_player_set_media(_player, _media);
     libvlc_media_player_set_video_title_display(_player, libvlc_position_disable, 0);

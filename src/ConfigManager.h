@@ -16,6 +16,9 @@ typedef void (^TVValidateProgressBlock)(NSString * _Nullable stepMessage);
 
 + (instancetype)sharedManager;
 
+// 根据 URL 的 host 返回需要附带的 Referer（用于通过反盗链校验，如 zb.php），未命中规则时返回 nil
++ (nullable NSString *)refererForURL:(NSURL *)url;
+
 // 拉取并解析配置（兼容 official.json 单仓与 tvbox.json 多仓两种格式），完成回调始终在主线程执行
 - (void)loadConfigWithCompletion:(void (^)(NSError * _Nullable error))completion;
 

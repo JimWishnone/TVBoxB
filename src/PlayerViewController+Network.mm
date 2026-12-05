@@ -1,5 +1,6 @@
 #import "PlayerViewController+Private.h"
 #import "ConfigManager.h"
+#import "TVLiveSourceParser.h"
 
 @implementation PlayerViewController (Network)
 
@@ -11,6 +12,7 @@
                 [self handlePlaybackFailure];
             } else if (item.status == AVPlayerItemStatusReadyToPlay) {
                 self.liveTriedLines = 0;
+                self.liveRefreshAttempted = NO;
                 if (self.pendingSeekTime > 0) {
                     NSTimeInterval time = self.pendingSeekTime;
                     self.pendingSeekTime = 0;
@@ -61,23 +63,110 @@
     }
 }
 
-// 直播视频无法正确播放时，自动切换到下一线路
+// 直播视频无法正确播放时，自动切换到下一线路；所有线路都尝试过后，尝试重新拉取数据源刷新地址
 - (void)handlePlaybackFailure {
-    if (self.liveLines.count <= 1) {
-        [self showNetworkErrorAlert];
-        return;
-    }
-    if (self.liveTriedLines >= (NSInteger)self.liveLines.count) {
-        [self showNetworkErrorAlert];
+    if (self.liveLines.count > 1 && self.liveTriedLines < (NSInteger)self.liveLines.count) {
+        self.liveTriedLines++;
+        NSInteger next = self.liveLineIndex + 1;
+        if (next >= (NSInteger)self.liveLines.count) next = 0;
+        self.liveLineIndex = next;
+        [self.sourcePopup selectItemAtIndex:next];
+        [self playCurrentLiveLine];
         return;
     }
 
-    self.liveTriedLines++;
-    NSInteger next = self.liveLineIndex + 1;
-    if (next >= (NSInteger)self.liveLines.count) next = 0;
-    self.liveLineIndex = next;
-    [self.sourcePopup selectItemAtIndex:next];
-    [self playCurrentLiveLine];
+    // 所有线路均失败：尝试从所属数据源重新拉取最新频道地址（应对签名直播地址过期）
+    if ([self refreshLiveChannelFromSourceAndRetry]) {
+        return;
+    }
+    [self showNetworkErrorAlert];
+}
+
+// 从当前频道所属数据源重新拉取最新频道列表，刷新同源频道的播放地址后重试当前线路。
+// 返回 YES 表示已发起异步重试；返回 NO 表示无数据源地址或本次已重试过，由调用方展示错误。
+- (BOOL)refreshLiveChannelFromSourceAndRetry {
+    if (self.liveRefreshPending || self.liveRefreshAttempted) return NO;
+    if (self.liveChannelIndex < 0 || self.liveChannelIndex >= (NSInteger)self.liveChannels.count) return NO;
+
+    TVLiveChannel *channel = self.liveChannels[self.liveChannelIndex];
+    NSString *channelName = channel.name;
+
+    NSString *sourceURL = nil;
+    for (TVLiveLine *line in (channel.lines ?: @[])) {
+        if (line.sourceURL.length > 0) {
+            sourceURL = line.sourceURL;
+            break;
+        }
+    }
+    if (sourceURL.length == 0) return NO;
+
+    NSURL *url = [NSURL URLWithString:sourceURL];
+    if (!url) return NO;
+
+    self.liveRefreshAttempted = YES;
+    self.liveRefreshPending = YES;
+    [self setLoadingVisible:YES];
+
+    NSInteger expectedIndex = self.liveChannelIndex;
+    [[ConfigManager sharedManager] fetchStringFromURL:url completion:^(NSString * _Nullable text, NSError * _Nullable error) {
+        self.liveRefreshPending = NO;
+
+        // 重试期间用户可能已切换频道，仅在仍停留于同一频道时刷新并重试
+        if (self.liveChannelIndex != expectedIndex ||
+            ![self.liveChannels[self.liveChannelIndex].name isEqualToString:(channelName ?: @"")]) {
+            [self setLoadingVisible:NO];
+            return;
+        }
+
+        // 以频道名为键建立最新地址映射，一次拉取刷新所有同源频道
+        NSMutableDictionary<NSString *, NSString *> *freshByChannelName = [NSMutableDictionary dictionary];
+        if (!error && text.length > 0) {
+            for (TVLiveChannel *parsed in [TVLiveSourceParser parseLiveChannelsFromText:text]) {
+                if (parsed.name.length > 0 && parsed.url.length > 0) {
+                    freshByChannelName[parsed.name] = parsed.url;
+                }
+            }
+        }
+
+        for (TVLiveChannel *c in self.liveChannels) {
+            BOOL sameSource = NO;
+            for (TVLiveLine *line in (c.lines ?: @[])) {
+                if ([line.sourceURL isEqualToString:sourceURL]) {
+                    sameSource = YES;
+                    break;
+                }
+            }
+            if (!sameSource) continue;
+            NSString *freshURL = freshByChannelName[c.name];
+            if (freshURL.length == 0) continue;
+            c.url = freshURL;
+            if (c.lines.count > 0) {
+                for (TVLiveLine *line in c.lines) {
+                    line.url = freshURL;
+                }
+            } else {
+                TVLiveLine *line = [[TVLiveLine alloc] init];
+                line.sourceName = @"默认";
+                line.name = @"默认";
+                line.url = freshURL;
+                line.sourceURL = sourceURL;
+                c.lines = @[line];
+            }
+        }
+
+        if (channel.url.length == 0 && channel.lines.count == 0) {
+            [self showNetworkErrorAlert];
+            return;
+        }
+
+        // 更新当前线路列表后从头重试（不调用 applyCurrentLiveChannel，避免清空已重试标记导致循环重试）
+        self.liveLines = channel.lines ?: @[];
+        self.liveLineIndex = 0;
+        self.liveTriedLines = 0;
+        [self rebuildLiveLinePopup];
+        [self playCurrentLiveLine];
+    }];
+    return YES;
 }
 
 - (void)showNetworkErrorAlert {
@@ -131,6 +220,11 @@
     headRequest.timeoutInterval = 5.0;
     [headRequest setValue:TVBoxHTTPUserAgent forHTTPHeaderField:@"User-Agent"];
     [headRequest setValue:@"*/*" forHTTPHeaderField:@"Accept"];
+    // 附带 Referer，避免反盗链站点无 Referer 时被 302 到首页而误判可达
+    NSString *referer = [ConfigManager refererForURL:url];
+    if (referer.length > 0) {
+        [headRequest setValue:referer forHTTPHeaderField:@"Referer"];
+    }
 
     NSURLSession *session = [NSURLSession sharedSession];
     NSURLSessionDataTask *task = [session dataTaskWithRequest:headRequest completionHandler:^(NSData * _Nullable data, NSURLResponse * _Nullable response, NSError * _Nullable error) {

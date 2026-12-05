@@ -109,6 +109,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy) NSString *sourceName; // 数据源名称
 @property (nonatomic, copy) NSString *name;       // 完整线路名称（数据源 + 线路序号）
 @property (nonatomic, copy) NSString *url;
+@property (nonatomic, copy) NSString *sourceURL;  // 该线路所属数据源的地址（用于直播地址过期后重新拉取）
 @end
 
 // 直播节目单条目（EPG）

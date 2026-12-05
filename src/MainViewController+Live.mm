@@ -76,6 +76,7 @@
                     NSString *logo = [self liveLogoForChannel:channel source:sourceForRequest];
                     [collected addObject:@{@"channel": channel,
                                            @"sourceName": sourceForRequest.name ?: @"",
+                                           @"sourceURL": sourceForRequest.url ?: @"",
                                            @"logo": logo ?: @""}];
                 }
             }
@@ -391,6 +392,7 @@
         }
         [list addObject:@{@"sourceName": entry[@"sourceName"] ?: @"",
                           @"url": channel.url ?: @"",
+                          @"sourceURL": entry[@"sourceURL"] ?: @"",
                           @"group": channel.group ?: @"",
                           @"logo": entry[@"logo"] ?: @""}];
     }
@@ -421,6 +423,7 @@
             TVLiveLine *line = [[TVLiveLine alloc] init];
             line.sourceName = sn;
             line.url = url;
+            line.sourceURL = e[@"sourceURL"];
             if (count > 1) {
                 line.name = [NSString stringWithFormat:@"%@ · 线路%ld", sn, (long)seen];
             } else {

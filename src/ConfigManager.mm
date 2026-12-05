@@ -54,6 +54,10 @@ static NSString * _Nullable TVBoxRefererForHost(NSString *host) {
     return manager;
 }
 
++ (NSString * _Nullable)refererForURL:(NSURL *)url {
+    return TVBoxRefererForHost(url.host);
+}
+
 - (void)loadConfigWithCompletion:(void (^)(NSError * _Nullable))completion {
     NSArray<NSString *> *vodURLs = [self configURLs];
     NSArray<NSString *> *liveURLs = [self liveConfigURLs];
@@ -606,9 +610,12 @@ static NSString * _Nullable TVBoxRefererForHost(NSString *host) {
         cfg.timeoutIntervalForRequest = 8.0;
         cfg.timeoutIntervalForResource = 12.0;
         cfg.HTTPMaximumConnectionsPerHost = 6;
-        cfg.requestCachePolicy = NSURLRequestReturnCacheDataElseLoad;
-        cfg.URLCache = [[NSURLCache alloc] initWithMemoryCapacity:8 * 1024 * 1024
-                                                     diskCapacity:64 * 1024 * 1024
+        // 直播源（如 zb.php -> 咪咕视频）返回的流地址携带 timestamp/SecurityKey 签名参数，
+        // 有效期仅约 15 分钟；命中本地磁盘缓存会复用过期签名导致播放失败。禁用本地缓存，
+        // 每次均从服务端拉取最新频道列表。
+        cfg.requestCachePolicy = NSURLRequestReloadIgnoringLocalCacheData;
+        cfg.URLCache = [[NSURLCache alloc] initWithMemoryCapacity:4 * 1024 * 1024
+                                                     diskCapacity:0
                                                          diskPath:@"tvbox-urlcache"];
         cfg.waitsForConnectivity = NO;
         session = [NSURLSession sessionWithConfiguration:cfg];
@@ -621,11 +628,13 @@ static NSString * _Nullable TVBoxRefererForHost(NSString *host) {
 - (void)requestDataFromURL:(NSURL *)url retryRemaining:(NSInteger)retryRemaining completion:(void (^)(NSData * _Nullable, NSError * _Nullable))completion {
     NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url];
     request.timeoutInterval = 8.0;
+    // 显式禁用本地缓存：签名直播源 URL 过期后，命中缓存会复用旧地址导致播放失败。
+    request.cachePolicy = NSURLRequestReloadIgnoringLocalCacheData;
 
     [request setValue:TVBoxHTTPUserAgent forHTTPHeaderField:@"User-Agent"];
 
     // 可选 Referer：按 host 命中规则时附带，用于通过反盗链校验（如 zb.php）
-    NSString *referer = TVBoxRefererForHost(url.host);
+    NSString *referer = [ConfigManager refererForURL:url];
     if (referer.length > 0) {
         [request setValue:referer forHTTPHeaderField:@"Referer"];
     }

@@ -611,6 +611,8 @@ static NSCache<NSString *, NSImage *> *TVBoxWhiteSymbolCache(void) {
     self.liveLines = channel.lines ?: @[];
     self.liveLineIndex = 0;
     self.liveTriedLines = 0;
+    self.liveRefreshPending = NO;
+    self.liveRefreshAttempted = NO;
     if (self.liveLines.count == 0 && channel.url.length > 0) {
         TVLiveLine *line = [[TVLiveLine alloc] init];
         line.sourceName = @"默认";

@@ -1,4 +1,9 @@
 #import "PlayerViewController+Private.h"
+#import "ConfigManager.h"
+
+// macOS 26 SDK 已从公开头文件中移除 AVURLAssetHTTPHeaderFieldsKey 的声明，
+// 但该符号仍由 AVFoundation 导出并在运行时生效，故在此手动声明以附带自定义请求头。
+extern NSString * const AVURLAssetHTTPHeaderFieldsKey;
 
 @implementation PlayerViewController (Playback)
 
@@ -122,7 +127,15 @@
 
     [self _cleanupAVPlayerItem];
 
-    AVPlayerItem *item = [AVPlayerItem playerItemWithURL:url];
+    // 通过 AVURLAsset 附带 User-Agent 与 Referer 请求头，避免反盗链站点（如 zb.php）无 Referer 时被 302 到首页
+    NSMutableDictionary<NSString *, NSString *> *headerFields = [NSMutableDictionary dictionary];
+    headerFields[@"User-Agent"] = TVBoxHTTPUserAgent;
+    NSString *referer = [ConfigManager refererForURL:url];
+    if (referer.length > 0) {
+        headerFields[@"Referer"] = referer;
+    }
+    AVURLAsset *asset = [AVURLAsset URLAssetWithURL:url options:@{AVURLAssetHTTPHeaderFieldsKey: headerFields}];
+    AVPlayerItem *item = [AVPlayerItem playerItemWithAsset:asset];
     item.preferredForwardBufferDuration = (self.video != nil) ? 30.0 : 3.0;
     // 使用 Varispeed 音调算法，以支持 2.0 倍以上的高速播放
     item.audioTimePitchAlgorithm = AVAudioTimePitchAlgorithmVarispeed;
